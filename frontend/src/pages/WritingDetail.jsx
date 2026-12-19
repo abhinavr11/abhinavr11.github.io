@@ -4,8 +4,13 @@ import { ArrowLeft } from 'lucide-react';
 import { portfolioData } from '../mock';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
-import { loadWritings } from '../lib/writings';
+import { loadWritings, withPublicUrl } from '../lib/writings';
 import ArticleClaps from '../components/ArticleClaps';
+
+const specialBlocks = /(^```[^\n]*\n[\s\S]*?^```[ \t]*$|^\$\$[\s\S]*?\$\$[ \t]*$)/gm;
+const figureMarkup = /^!\[([^\]]+)\]\((\/[^\s)]+) "([^"]+)"\)$/;
+const tableDivider = /^\|(?:\s*:?-{3,}:?\s*\|)+$/;
+const tableCells = (row) => row.slice(1, -1).split('|').map((cell) => cell.trim());
 
 const WritingDetail = () => {
   const { slug, id } = useParams();
@@ -134,59 +139,92 @@ const WritingDetail = () => {
   const renderMarkdown = (markdown) => {
     if (!markdown) return null;
     
-    const lines = markdown.split('\n');
     const elements = [];
     let currentParagraph = [];
 
     const flushParagraph = () => {
-      if (currentParagraph.length > 0) {
+      if (!currentParagraph.length) return;
+
+      const key = elements.length;
+      const [firstLine, separator, ...rows] = currentParagraph;
+      const figure = currentParagraph.length === 1 && firstLine.match(figureMarkup);
+
+      if (figure) {
+        const [, alt, src, caption] = figure;
+        const imageUrl = withPublicUrl(src);
         elements.push(
-          <p key={elements.length} className="article-paragraph">
+          <figure key={key} className="article-figure">
+            <a href={imageUrl} target="_blank" rel="noreferrer">
+              <img src={imageUrl} alt={alt} loading="lazy" />
+            </a>
+            <figcaption>{processContent(caption)}</figcaption>
+          </figure>
+        );
+      } else if (firstLine.startsWith('|') && firstLine.endsWith('|') && tableDivider.test(separator)
+        && rows.length && rows.every((row) => row.startsWith('|') && row.endsWith('|'))) {
+        const headers = tableCells(firstLine);
+        elements.push(
+          <div key={key} className="article-table-scroll">
+            <table className="article-table">
+              <thead>
+                <tr>
+                  {headers.map((header, index) => <th key={index} scope="col">{processContent(header)}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row, index) => (
+                  <tr key={index}>
+                    {tableCells(row).map((cell, column) => <td key={column}>{processContent(cell)}</td>)}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        );
+      } else {
+        elements.push(
+          <p key={key} className="article-paragraph">
             {processContent(currentParagraph.join(' '))}
           </p>
         );
-        currentParagraph = [];
       }
+      currentParagraph = [];
     };
 
-    lines.forEach((line, idx) => {
-      if (line.startsWith('# ')) {
-        flushParagraph();
+    markdown.split(specialBlocks).forEach((part, index) => {
+      if (index % 2 === 1) {
+        const block = part.trimEnd();
+        const key = elements.length;
+        if (block.startsWith('$$')) {
+          elements.push(<div key={key} className="math-display">{block.slice(2, -2).trim()}</div>);
+          return;
+        }
+
         elements.push(
-          <h1 key={elements.length} className="article-h1">
-            {line.slice(2)}
-          </h1>
+          <pre key={key} className="article-code"><code>{block.split('\n').slice(1, -1).join('\n')}</code></pre>
         );
-      } else if (line.startsWith('## ')) {
-        flushParagraph();
-        elements.push(
-          <h2 key={elements.length} className="article-h2">
-            {line.slice(3)}
-          </h2>
-        );
-      } else if (line.startsWith('### ')) {
-        flushParagraph();
-        elements.push(
-          <h3 key={elements.length} className="article-h3">
-            {line.slice(4)}
-          </h3>
-        );
-      } else if (line.trim() === '---') {
-        flushParagraph();
-        elements.push(<hr key={elements.length} className="article-divider" />);
-      } else if (line.trim() === '') {
-        flushParagraph();
-      } else if (line.startsWith('$$')) {
-        flushParagraph();
-        // Display math block will be handled in processContent
-        currentParagraph.push(line);
-        flushParagraph();
-      } else {
-        currentParagraph.push(line);
+        return;
       }
+
+      part.split('\n').forEach((line) => {
+        const heading = line.match(/^(#{1,3}) (.+)$/);
+        if (heading) {
+          flushParagraph();
+          const level = heading[1].length;
+          const Heading = `h${level}`;
+          elements.push(<Heading key={elements.length} className={`article-h${level}`}>{heading[2]}</Heading>);
+        } else if (line.trim() === '---') {
+          flushParagraph();
+          elements.push(<hr key={elements.length} className="article-divider" />);
+        } else if (line.trim() === '') {
+          flushParagraph();
+        } else {
+          currentParagraph.push(line);
+        }
+      });
+      flushParagraph();
     });
 
-    flushParagraph();
     return elements;
   };
 

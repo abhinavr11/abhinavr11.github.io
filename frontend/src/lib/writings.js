@@ -2,7 +2,7 @@ const publicUrl = process.env.PUBLIC_URL && process.env.PUBLIC_URL !== '.'
   ? process.env.PUBLIC_URL
   : '';
 
-const withPublicUrl = (url = '') => {
+export const withPublicUrl = (url = '') => {
   if (!url) return '';
   if (/^https?:\/\//i.test(url)) return url;
   if (url.startsWith(publicUrl) || !url.startsWith('/')) return url;
