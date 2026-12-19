@@ -8,7 +8,7 @@ readTime: 17 min read
 
 A difference of about 100 metres doesn't sound like much when you're looking at an orbit. In the example we worked on, it was the difference between a predicted miss of $107.794\,\mathrm m$ and a closest separation of $4.629\,\mathrm m$. The corresponding separation from our reference trajectories was $0.286\,\mathrm m$. Once we assigned a combined radius of $10\,\mathrm m$ to the satellites, that difference mattered quite a bit.
 
-I did this with Gayatri S. Moghe and Madhav Agrawal for Prof. Hamish Gordon's 06-623, Mathematical Modeling of Chemical Engineering Processes, at CMU. We wanted to see how far we could get with an old two-line element set (TLE) and a few minutes of recent position errors. I worked on the correction and the analysis of the corrected positions and collision probability. The part I kept coming back to was that even after we had better trajectories, there was still a lot of room to disagree about the probability.
+We wanted to see how far we could get with an old two-line element set (TLE) and a few minutes of recent position errors. I worked on the correction and the analysis of the corrected positions and collision probability. The part I kept coming back to was that even after we had better trajectories, there was still a lot of room to disagree about the probability.
 
 ## Putting two orbits on one clock
 
