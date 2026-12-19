@@ -324,4 +324,6 @@ There are two things I'd want to check before reading more into that number. The
 
 The past SGP4 errors were useful over the six minutes we tested. I feel comfortable saying that much because we can go back and measure the positions. The 720 held-out positions are correlated points on the same two short arcs, and the reference collision label comes from a single constructed encounter with illustrative radii. I'd like to see what happens to the gate and the probability estimates on independent encounters, especially ones in which the reference paths miss. The same model should have to explain those, too.
 
-Gayatri prepared and aligned the reference data, documented the split, and developed the RTN model. Madhav developed the covariance sweep and maneuver model. The six figures here are from our final project notebook. The prepared data and implementation are available in the [project repository at the commit used for the reported run](https://github.com/abhinavr11/satellite-collision-avoidance/tree/e14ad83beab73898361b7ffe5c403c4c2da36ce4).
+The six figures here are from our final project notebook. The prepared data and implementation are available in the [project repository at the commit used for the reported run](https://github.com/abhinavr11/satellite-collision-avoidance/tree/e14ad83beab73898361b7ffe5c403c4c2da36ce4).
+
+Thanks to Gayatri S. Moghe and Madhav Agrawal for working on this with me.
