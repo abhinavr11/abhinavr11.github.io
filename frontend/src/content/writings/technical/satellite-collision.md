@@ -62,7 +62,17 @@ $$
 \right].
 $$
 
-For a given spread, the mean fit is weighted least squares with weights $\sigma_j(x_k)^{-2}$. A bounded optimization over the spread coefficients completes the fit. If the fit starts $a$ hours before the cutoff, then $x=h+a$. The coefficients about the cutoff follow by expanding the same polynomial,
+For a given spread, the mean fit is weighted least squares with weights $\sigma_j(x_k)^{-2}$. In code we divide the design rows and observations by their standard deviations and solve the resulting least-squares problem. Here's one evaluation of the objective for a single direction, with errors $e$ at times $x$ and a proposed spread coefficient vector $s$.
+
+```python
+X = np.column_stack((np.ones_like(x), x, x**2))
+sigma = X @ s
+c = np.linalg.lstsq(X / sigma[:, None], e / sigma, rcond=None)[0]
+residual = e - X @ c
+nll = np.sum(np.log(sigma) + 0.5 * (residual / sigma)**2)
+```
+
+A bounded optimization over $s$ completes the fit. If the fit starts $a$ hours before the cutoff, then $x=h+a$. The coefficients about the cutoff follow by expanding the same polynomial,
 
 $$
 (c'_0,c'_1,c'_2)=
@@ -191,7 +201,21 @@ p(\mathbf z)\,\rho\,d\rho\,d\theta.
 \end{aligned}
 $$
 
-The extra $\rho$ in the integrand is the polar Jacobian. We use a Cholesky factor of $C$ to evaluate the quadratic form and Gauss–Legendre quadrature in radius and angle, doubling the orders until the integral stabilizes. We sum in log space for the tiny probabilities. All three main calculations converged at orders 32 radial and 64 angular.
+The extra $\rho$ in the integrand is the polar Jacobian. In the code it multiplies the radial weights. With the Gauss–Legendre nodes and weights already mapped to $[0,R]$ and $[0,2\pi]$, one pass of the integration looks like this.
+
+```python
+unit = np.column_stack((np.cos(theta), np.sin(theta)))
+points = rho[:, None, None] * unit
+residual = (points - b).reshape(-1, 2).T
+L = np.linalg.cholesky(C)
+u = np.linalg.solve(L, residual)
+log_pdf = -0.5 * (u**2).sum(axis=0)
+log_pdf -= np.log(2 * np.pi) + np.log(L.diagonal()).sum()
+disk_weights = np.outer(w_rho * rho, w_theta)
+log_pc = logsumexp(log_pdf + np.log(disk_weights.ravel()))
+```
+
+The Cholesky solve handles the covariance in the Gaussian exponent, and the log sum keeps even very small probabilities representable as logarithms. We double both quadrature orders until the integral stabilizes. All three main calculations converged at orders 32 radial and 64 angular.
 
 We also checked the local straight-line approximation. With along-velocity spread $\sigma_\parallel=\sqrt{\hat{\mathbf q}_3^\top S_{\rm rel}\hat{\mathbf q}_3}$, we used the interval $t_c\pm T$ around the minimum, where
 
@@ -278,7 +302,19 @@ $$
 \end{aligned}
 $$
 
-We sampled nine burn times from the forecast cutoff to 30 seconds before $t_c$. At each one, we ran SLSQP from zero and from guesses based on the small-disk probability ellipse. The optimizer checked the constraint using the full disk integral in log space. The smallest feasible impulse it found was $0.161168\,\mathrm{m/s}$, at the forecast cutoff, about $179.992\,\mathrm s$ before the corrected approach. Its predicted $P_c$ was about $10^{-4}$ in the fixed-plane model.
+We sampled nine burn times from the forecast cutoff to 30 seconds before $t_c$. At each one, we ran SLSQP from zero and from guesses based on the small-disk probability ellipse. The ellipse gives us starting points. Each solve checks the constraint using the full disk integral.
+
+```text
+for each sampled burn time:
+    G = project the finite-difference position derivatives into the plane
+    for each starting guess:
+        minimize squared impulse with the velocity component bounds
+        require log_collision_probability(b + G @ impulse, C) <= log(epsilon)
+        keep successful solutions within the risk tolerance
+take the retained impulse with the smallest norm
+```
+
+The smallest feasible impulse it found was $0.161168\,\mathrm{m/s}$, at the forecast cutoff, about $179.992\,\mathrm s$ before the corrected approach. Its predicted $P_c$ was about $10^{-4}$ in the fixed-plane model.
 
 ![The smallest feasible impulse found grows as the time remaining before closest approach shrinks.](/writings/assets/satellite-collision/maneuver-lead-time.png "The plot shows the sampled times where the optimizer found a feasible candidate. At the two latest burn times it found none within the component bounds.")
 
