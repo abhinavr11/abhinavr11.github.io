@@ -1,7 +1,7 @@
 ---
 id: inconclusive-love-theory
 title: Inconclusive Love Theory
-date: December 2026
+date: December 30, 2026
 excerpt: An attempt at explaining to a friend why I love enemies-to-lovers movies.
 readTime: 2 min read
 ---
